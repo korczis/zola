@@ -1,5 +1,6 @@
 mod common;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -106,6 +107,9 @@ fn can_parse_site() {
         .find(|e| e.permalink.ends_with("tutorials/programming/"))
         .expect("expected to find programming section in sitemap");
     assert_eq!(Some(prog_section.meta.extra.clone()), sitemap_entry.extra);
+
+    // https://github.com/getzola/zola/issues/1596
+    assert!(!site.permalinks.contains_key("posts/render.md"));
 }
 
 #[test]
@@ -140,6 +144,11 @@ fn can_build_site_without_live_reload() {
     assert!(file_contains!(public, "posts/python/index.html", "Basic shortcode"));
     assert!(file_contains!(public, "posts/python/index.html", "Arrrh Bob"));
     assert!(file_contains!(public, "posts/python/index.html", "Arrrh Bob_Sponge"));
+    assert!(file_contains!(
+        public,
+        "posts/python/index.html",
+        "https://replace-this-with-your-url.com/categories/a-category/"
+    ));
     assert!(!file_contains!(public, "posts/python/index.html", "SHOULDNOTAPPEAR"));
     assert!(!file_contains!(public, "posts/python/index.html", "DESCRIPTION"));
 
@@ -323,7 +332,7 @@ fn can_build_site_with_taxonomies() {
             let pages_data = std::mem::replace(&mut library.pages, AHashMap::new());
             for (i, (_, mut page)) in pages_data.into_iter().enumerate() {
                 page.meta.taxonomies = {
-                    let mut taxonomies = std::collections::BTreeMap::new();
+                    let mut taxonomies = BTreeMap::new();
                     taxonomies.insert(
                         "categories".to_string(),
                         vec![if i % 2 == 0 { "A" } else { "B" }.to_string()],
@@ -645,7 +654,7 @@ fn can_build_site_with_pagination_for_taxonomy() {
                     nb_a_pages += 1;
                 }
                 page.meta.taxonomies = {
-                    let mut taxonomies = std::collections::BTreeMap::new();
+                    let mut taxonomies = BTreeMap::new();
                     taxonomies.insert(
                         "tags".to_string(),
                         vec![if i % 2 == 0 { "A" } else { "B" }.to_string()],
@@ -945,7 +954,11 @@ fn can_check_site() {
     );
     assert_eq!(
         site.config.link_checker.skip_prefixes,
-        vec!["http://[2001:db8::]/", "http://invaliddomain"]
+        vec![
+            "http://[2001:db8::]/",
+            "http://invaliddomain",
+            "https://github.com/rust-lang/rust/blob/"
+        ]
     );
 
     site.config.enable_check_mode();
@@ -991,7 +1004,10 @@ fn external_links_ignored_on_check() {
     site.config.link_checker.skip_prefixes.remove(i);
 
     // confirm the invalid domain skip prefix was removed
-    assert_eq!(site.config.link_checker.skip_prefixes, vec!["http://[2001:db8::]/"]);
+    assert_eq!(
+        site.config.link_checker.skip_prefixes,
+        vec!["http://[2001:db8::]/", "https://github.com/rust-lang/rust/blob/"]
+    );
 
     // set a flag to skip external links check
     site.skip_external_links_check();

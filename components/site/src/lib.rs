@@ -626,7 +626,10 @@ impl Site {
             }
         }
 
-        self.permalinks.insert(page.file.relative.clone(), page.permalink.clone());
+        if page.meta.render {
+            self.permalinks.insert(page.file.relative.clone(), page.permalink.clone());
+        }
+
         if render_md {
             let insert_anchor =
                 self.find_parent_section_insert_anchor(&page.file.parent, &page.lang);
@@ -698,7 +701,9 @@ impl Site {
     /// Add a section to the site
     /// The `render` parameter is used in the serve command with --fast, when rebuilding a page.
     pub fn add_section(&mut self, mut section: Section, render_md: bool) -> Result<()> {
-        self.permalinks.insert(section.file.relative.clone(), section.permalink.clone());
+        if section.meta.render {
+            self.permalinks.insert(section.file.relative.clone(), section.permalink.clone());
+        }
         if render_md {
             md_render::render_section(
                 &mut section,
@@ -956,16 +961,18 @@ impl Site {
         create_directory(&self.output_path)?;
         // TODO: add those to the SITE_CONTENT map
 
+        let mut langs = Vec::new();
         // index first
         if self.config.build_search_index {
-            self.index_for_lang(&self.config.default_language)?;
+            langs.push(self.config.default_language.as_str());
         }
 
         for (code, language) in &self.config.other_languages() {
             if code != &self.config.default_language && language.build_search_index {
-                self.index_for_lang(code)?;
+                langs.push(code);
             }
         }
+        langs.into_par_iter().try_for_each(|lang| self.index_for_lang(lang))?;
 
         match self.config.search.index_format {
             IndexFormat::ElasticlunrJavascript | IndexFormat::ElasticlunrJson => {

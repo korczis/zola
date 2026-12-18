@@ -3,17 +3,17 @@
 title = "Goyo"
 description = "A simplicity and clean documentation theme"
 template = "theme.html"
-date = 2026-07-24T14:32:18Z
+date = 2026-11-19T23:33:19+09:00
 
 [taxonomies]
 theme-tags = ['documentation', 'Multilingual', 'Responsive', 'minimal']
 
 [extra]
-created = 2026-07-24T14:32:18Z
-updated = 2026-07-24T14:32:18Z
+created = 2026-11-19T23:33:19+09:00
+updated = 2026-11-19T23:33:19+09:00
 repository = "https://github.com/hahwul/goyo"
 homepage = "https://github.com/hahwul/goyo"
-minimum_version = "0.17.0"
+minimum_version = "0.23.6"
 license = "MIT"
 demo = "https://goyo.hahwul.com"
 
@@ -209,6 +209,15 @@ zola serve
 
 # and open http://localhost:1111 in your browser.
 ```
+
+## Upgrading from Zola 0.22 or older
+
+Zola 0.23 moved templating from Tera v1 to Tera v2. This theme requires 0.23.6 or newer, and the upgrade changes things a downstream site may depend on:
+
+- Template macros became components under `templates/components/`; every `{%/* import */%}` is gone. Sites overriding theme templates must migrate their own files the same way.
+- Shortcodes are components now: inline calls use `{{/*< name args />*/}}` and paired calls use `{%/* <name args> */%}body{%/* </name> */%}`. The old `{{/* name(args) */}}` forms no longer parse.
+- Component bodies must stay flush-left: shortcode output flows through markdown in 0.23, and indented output turns into code blocks.
+- Components cannot see template globals (page, section, lang, config_file) unless declared; sites with custom components must pass them explicitly. The theme's `head`, `header`, `menu`, and `sidebar` components now take these as required params, so a custom `index.html` must pass them at every call site or rendering fails.
 
 ## Contributing
 

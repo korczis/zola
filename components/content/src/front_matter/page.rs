@@ -185,6 +185,7 @@ mod tests {
     use crate::front_matter::page::PageFrontMatter;
     use crate::front_matter::split::RawFrontMatter;
     use tera::Value;
+    use tera::value::Key;
     use test_case::test_case;
     use time::macros::datetime;
 
@@ -476,7 +477,7 @@ extra:
         println!("{:?}", res);
         assert!(res.is_ok());
         assert_eq!(
-            res.unwrap().extra.as_map().unwrap().get(&tera::value::Key::from("some-date")).unwrap(),
+            res.unwrap().extra.as_map().unwrap().get(&Key::from("some-date")).unwrap(),
             &Value::from("2002-11-01")
         );
     }
@@ -505,11 +506,11 @@ extra:
                 .extra
                 .as_map()
                 .unwrap()
-                .get(&tera::value::Key::from("something"))
+                .get(&Key::from("something"))
                 .unwrap()
                 .as_map()
                 .unwrap()
-                .get(&tera::value::Key::from("some-date"))
+                .get(&Key::from("some-date"))
                 .unwrap(),
             &Value::from("2002-11-01")
         );
@@ -544,13 +545,13 @@ extra:
                 .extra
                 .as_map()
                 .unwrap()
-                .get(&tera::value::Key::from("questions"))
+                .get(&Key::from("questions"))
                 .unwrap()
                 .as_array()
                 .unwrap()[0]
                 .as_map()
                 .unwrap()
-                .get(&tera::value::Key::from("date"))
+                .get(&Key::from("date"))
                 .unwrap(),
             &Value::from("2020-05-03")
         );

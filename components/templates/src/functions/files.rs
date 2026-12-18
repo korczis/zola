@@ -135,13 +135,13 @@ impl Function<TeraResult<String>> for GetUrl {
         let explicit_lang: Option<String> = kwargs.get("lang")?;
 
         // if it starts with @/, resolve it as an internal link
-        if path.starts_with("@/") {
+        if let Some(stripped) = path.strip_prefix("@/") {
             let lang: String = explicit_lang
                 .or(state.get("lang")?)
                 .unwrap_or_else(|| self.config.default_language.clone());
 
             // Check if it's a colocated asset first
-            if let Some((owner_md, rel)) = self.colocated_assets.get(&path[2..]) {
+            if let Some((owner_md, rel)) = self.colocated_assets.get(stripped) {
                 let owner_with_lang =
                     make_path_with_lang(format!("@/{}", owner_md), &lang, &self.config)?;
                 return match resolve_internal_link(&owner_with_lang, &self.permalinks) {
@@ -174,8 +174,12 @@ impl Function<TeraResult<String>> for GetUrl {
                     segments.push(lang.clone());
                 }
             }
-
-            segments.push(path.clone());
+            if segments.is_empty() {
+                segments.push(path.clone());
+            } else {
+                // We've pushed a {lang}/ so remove the / first
+                segments.push(path.trim_start_matches('/').to_string());
+            }
 
             let path_with_lang = segments.join("/");
 
@@ -204,8 +208,8 @@ impl Function<TeraResult<String>> for GetUrl {
                     Some(hash)
                 }) {
                     Some(hash) => {
-                        let shorthash = &hash[..20]; // 2^-80 chance of false positive
-                        permalink = format!("{}?h={}", permalink, shorthash);
+                        let short_hash = &hash[..20]; // 2^-80 chance of false positive
+                        permalink = format!("{permalink}?h={short_hash}");
                     }
                     None => {
                         return Err(Error::message(format!(
@@ -243,6 +247,11 @@ impl Function<TeraResult<String>> for GetHash {
     fn call(&self, kwargs: Kwargs, _: &State) -> TeraResult<String> {
         let path: Option<String> = kwargs.get("path")?;
         let literal: Option<String> = kwargs.get("literal")?;
+        let sha_type: u16 = kwargs.get("sha_type")?.unwrap_or(384);
+        if ![256, 384, 512].contains(&sha_type) {
+            return Err(Error::message("`get_hash`: Invalid sha value"));
+        }
+        let base64: bool = kwargs.get("base64")?.unwrap_or(true);
 
         // `file_path` is `Some` only for the `path=` form, and is what the hash
         // gets memoized against; the `literal=` form has nothing to memoize.
@@ -271,10 +280,6 @@ impl Function<TeraResult<String>> for GetHash {
                         }
                     };
 
-                // Which hash was asked for has to be known before the file is
-                // read, or there is nothing to look the memo up by.
-                let sha_type: u16 = kwargs.get("sha_type")?.unwrap_or(384);
-                let base64: bool = kwargs.get("base64")?.unwrap_or(true);
                 if let Some(hash) = self.hashes.lookup(&file_path, sha_type, base64) {
                     return Ok(hash);
                 }
@@ -293,14 +298,11 @@ impl Function<TeraResult<String>> for GetHash {
             (None, Some(literal_v)) => (literal_v.into_bytes(), None),
         };
 
-        let sha_type: u16 = kwargs.get("sha_type")?.unwrap_or(384);
-        let base64: bool = kwargs.get("base64")?.unwrap_or(true);
-
         let hash = match sha_type {
             256 => compute_hash::<Sha256>(&contents, base64),
             384 => compute_hash::<Sha384>(&contents, base64),
             512 => compute_hash::<Sha512>(&contents, base64),
-            _ => return Err(Error::message("`get_hash`: Invalid sha value")),
+            _ => unreachable!(),
         };
 
         if let Some(file_path) = file_path {
@@ -916,7 +918,7 @@ title = "A title"
 
     // https://github.com/getzola/zola/issues/2621
     #[test]
-    fn does_not_drop_lang_() {
+    fn does_not_drop_lang() {
         let dir = create_temp_dir();
         let config = Config::parse(CONFIG_DATA).unwrap();
         let get_url = GetUrl::new(
@@ -933,6 +935,20 @@ title = "A title"
         let ctx = Context::new();
         let url = get_url.call(kwargs, &State::new(&ctx)).unwrap();
         assert_eq!(url, "https://remplace-par-ton-url.fr/en/genres");
+
+        // https://github.com/getzola/zola/issues/2216
+        let kwargs =
+            Kwargs::from([("path", tera::Value::from("/")), ("lang", tera::Value::from("en"))]);
+        let url = get_url.call(kwargs, &State::new(&ctx)).unwrap();
+        assert_eq!(url, "https://remplace-par-ton-url.fr/en");
+
+        let kwargs = Kwargs::from([
+            ("path", tera::Value::from("/")),
+            ("lang", tera::Value::from("en")),
+            ("trailing_slash", tera::Value::from(true)),
+        ]);
+        let url = get_url.call(kwargs, &State::new(&ctx)).unwrap();
+        assert_eq!(url, "https://remplace-par-ton-url.fr/en/");
     }
 
     // The hash memo is keyed by the flavour of hash as well as by the path, and

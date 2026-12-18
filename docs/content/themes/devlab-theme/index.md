@@ -1,19 +1,19 @@
 
 +++
 title = "devlab-theme"
-description = "A Zola-native theme for documentation, release updates and developer sites."
+description = "A composable Zola theme for product sites, blogs, documentation and books."
 template = "theme.html"
-date = 2026-08-06T10:30:42+05:00
+date = 2026-11-29T16:40:22+05:00
 
 [taxonomies]
-theme-tags = ['documentation', 'blog', 'responsive', 'search', 'dark-mode']
+theme-tags = ['documentation', 'blog', 'book', 'product', 'responsive', 'search', 'dark-mode']
 
 [extra]
-created = 2026-08-06T10:30:42+05:00
-updated = 2026-08-06T10:30:42+05:00
+created = 2026-11-29T16:40:22+05:00
+updated = 2026-11-29T16:40:22+05:00
 repository = "https://codeberg.org/ripetitor/devlab-theme.git"
 homepage = "https://codeberg.org/RiPetitor/devlab-theme"
-minimum_version = "0.23.1"
+minimum_version = "0.23.6"
 license = "MIT"
 demo = "https://ripetitor.codeberg.page/devlab-theme/"
 
@@ -22,108 +22,84 @@ name = "RiPetitor"
 homepage = "https://codeberg.org/RiPetitor"
 +++        
 
-[![Zola](https://img.shields.io/badge/Zola-0.23.1%2B-blue?style=flat-square)](https://www.getzola.org/)
-[![Version](https://img.shields.io/badge/version-0.4.0-blue?style=flat-square)](https://codeberg.org/RiPetitor/devlab-theme/tags)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
+[![Please don't upload to GitHub](https://nogithub.codeberg.page/badge.svg)](https://nogithub.codeberg.page)
 
 # DevLab Theme
 
-DevLab is a Zola-native theme for documentation, release updates and software projects. One content tree drives the Docs sidebar, mobile navigation, breadcrumbs and previous/next links, while Blog and Downloads provide optional release-facing layouts.
+DevLab is a Zola theme for project sites, blogs, manuals and books. Write your
+pages in Markdown and use Tera 2 components when you need a callout, tabs or a
+diagram. Zola is a static site generator written in Rust. To build a DevLab
+site, all you need is **Zola 0.23.6 or newer**.
 
-![DevLab Theme documentation](screenshot.png)
+[Live demo](https://ripetitor.codeberg.page/devlab-theme/) · [Documentation](https://ripetitor.codeberg.page/devlab-theme/docs/) · [Release notes](https://ripetitor.codeberg.page/devlab-theme/blog/)
 
-[Live demo](https://ripetitor.codeberg.page/devlab-theme/) · [Documentation](https://ripetitor.codeberg.page/devlab-theme/docs/) · [Updates](https://ripetitor.codeberg.page/devlab-theme/blog/)
+![DevLab documentation with a section sidebar and an on-page table of contents](screenshot.png)
 
-The live Demo follows the development branch. Install a tagged release when the site must remain reproducible.
+## Make your first site
 
-## Features
+The starter comes with a homepage and a manual. You can open it in your browser
+before changing any files.
 
-- Recursive Docs navigation with remembered groups, breadcrumbs, nested page TOC and server-rendered previous/next links
-- Paginated Blog/Updates with published, updated and release metadata
-- Generic pages and sections, a wide landing page and an optional Downloads layout
-- Search, one responsive mobile drawer, skip navigation, Copy feedback and reduced-motion support
-- Light, dark and system color modes with update-safe CSS tokens
-- Namespaced Tera 2 content components, structured configuration and template hooks without Node.js or a frontend build step
+1. Install Zola and run `zola --version` in a terminal. [Zola installation guide](https://www.getzola.org/documentation/getting-started/installation/)
+2. Download and extract DevLab. Copy `zola.toml` and `content/` from `starter/`
+   into a new folder called `my-site`. If you use Git, also copy `.gitignore`,
+   which may be hidden. [Download DevLab v1.4 (ZIP)](https://codeberg.org/RiPetitor/devlab-theme/archive/v1.4.zip)
+3. Create `my-site/themes/` and move the extracted theme folder into it. Name
+   that folder `devlab-theme`. Check that `my-site/themes/devlab-theme/theme.toml`
+   exists.
+4. Open a terminal in `my-site`, run `zola serve` and open the address it prints.
+   Edit `content/_index.md` and save it to change the homepage.
 
-## Install
+The [Quick start](https://ripetitor.codeberg.page/devlab-theme/docs/getting-started/quick-start/)
+shows the folder layout and walks through adding an About page and a menu link.
+If you already have a Zola site or want to install DevLab as a Git submodule, see
+[Install and update](https://ripetitor.codeberg.page/devlab-theme/docs/getting-started/installation/).
 
-For a standalone theme checkout, clone the latest stable release into an existing Zola site:
+## Add to your site
 
-```sh
-git clone --branch v0.4.0 --depth 1 https://codeberg.org/RiPetitor/devlab-theme themes/devlab-theme
-```
-
-Pinning the release tag keeps site builds reproducible. Change `v0.4.0` only when you intentionally upgrade the theme.
-
-If the site itself is stored in Git, use a submodule or a vendored copy instead of committing an embedded repository. See [Install and update](https://ripetitor.codeberg.page/devlab-theme/docs/getting-started/installation/) for every installation method and the tagged upgrade workflow.
-
-Enable it in `zola.toml`:
-
-```toml
-base_url = "https://example.com"
-title = "My project"
-theme = "devlab-theme"
-
-compile_sass = true
-build_search_index = true
-
-[search]
-include_title = true
-include_description = true
-include_content = true
-
-[extra.devlab.appearance]
-default_mode = "system"
-show_toggle = true
-```
-
-Create `content/_index.md`:
-
-```md
-+++
-title = "My project"
-description = "Documentation and release updates."
-+++
-
-Project overview.
-```
-
-Then run:
-
-```sh
-zola serve
-```
-
-Docs, Blog, Downloads and richer homepage sections are opt-in. Continue with [Getting started](https://ripetitor.codeberg.page/devlab-theme/docs/getting-started/), the [Configuration reference](https://ripetitor.codeberg.page/devlab-theme/docs/reference/configuration/) and [Customization](https://ripetitor.codeberg.page/devlab-theme/docs/customization/).
-
-## Tera 2 components
-
-DevLab `v0.4.0` targets Zola `0.23.1` and uses global, namespaced Tera 2 components in Markdown. No import is required:
-
-```jinja
-{%/* <devlab.callout type="tip" title="Native component"> */%}
-The body supports **Markdown**.
-{%/* </devlab.callout> */%}
-```
-
-This release does not support Zola 0.22 or the removed shortcode syntax. Sites upgrading from `v0.3.1` must migrate authored shortcode calls and any Tera 1 template overrides; see the [v0.4.0 migration notes](https://ripetitor.codeberg.page/devlab-theme/blog/devlab-theme-v0-4-0/) and [component reference](https://ripetitor.codeberg.page/devlab-theme/docs/reference/components/).
-
-## Compatibility
-
-- Zola `0.23.1` or newer (Tera 2)
-- No Node.js, npm or external frontend runtime required
+- Give the site a name, logo and colors. [Branding](https://ripetitor.codeberg.page/devlab-theme/docs/customization/branding/)
+- Make a landing page, a blog or a manual with a sidebar. [Landing blocks](https://ripetitor.codeberg.page/devlab-theme/docs/reference/landing/) · [Blog](https://ripetitor.codeberg.page/devlab-theme/docs/guides/blog/) · [Manuals and books](https://ripetitor.codeberg.page/devlab-theme/docs/reference/collections/)
+- Add callouts, cards, tabs and diagrams to Markdown. [Components](https://ripetitor.codeberg.page/devlab-theme/docs/reference/components/)
+- Build and upload your site. [Deployment](https://ripetitor.codeberg.page/devlab-theme/docs/guides/deployment/)
 
 ## Development
 
-This repository contains both the reusable theme and its Demo/Docs site. The Blog is the human-readable release history.
+The repository root is the demo site. Work from the source branch `main`.
+The `pages` branch holds the generated demo.
 
 ```sh
-zola check
+zola check --skip-external-links
 zola build
+zola serve
 ```
+
+The test suite builds small sites with the theme. It requires Python 3.11+
+and Node.js on your PATH. Install the schema test dependency in a virtual
+environment before running the suite.
+
+```sh
+python -m pip install -r tests/requirements.txt
+node --version && python -m unittest discover -s tests
+```
+
+The browser suite also needs Node.js 22.12+, Playwright's Chromium, Firefox and
+WebKit, and `pdftotext` for the Chromium print test. On Debian or Ubuntu,
+`pdftotext` comes from `poppler-utils`.
+
+```sh
+cd tests/browser
+npm ci
+npx playwright install --with-deps chromium firefox webkit
+npm test
+```
+
+To use an existing Chromium binary, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`
+and run `npm test -- --project=chromium`.
+
+[Release checklist](https://codeberg.org/RiPetitor/devlab-theme/src/branch/main/docs/releasing.md)
 
 ## License
 
-[MIT](LICENSE)
+DevLab is MIT-licensed. [License](https://codeberg.org/RiPetitor/devlab-theme/src/branch/main/LICENSE) · [Third-party notices](https://codeberg.org/RiPetitor/devlab-theme/src/branch/main/THIRD_PARTY_NOTICES.md)
 
         

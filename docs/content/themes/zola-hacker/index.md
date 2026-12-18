@@ -3,17 +3,17 @@
 title = "zola-hacker"
 description = "Hacker is a theme for Zola"
 template = "theme.html"
-date = 2026-04-20T09:53:25-04:00
+date = 2026-12-13T11:00:56-05:00
 
 [taxonomies]
 theme-tags = []
 
 [extra]
-created = 2026-04-20T09:53:25-04:00
-updated = 2026-04-20T09:53:25-04:00
+created = 2026-12-13T11:00:56-05:00
+updated = 2026-12-13T11:00:56-05:00
 repository = "https://github.com/en9inerd/zola-hacker"
 homepage = "https://github.com/en9inerd/zola-hacker"
-minimum_version = "0.19.1"
+minimum_version = "0.23.2"
 license = "MIT"
 demo = "https://zola-hacker.enginerd.io/"
 
@@ -32,7 +32,7 @@ Zola Hacker is a minimalistic theme for Zola, inspired by the [Hacker theme](htt
 
 ## Requirements
 
-Before using the theme, you need to install the [Zola](https://www.getzola.org/documentation/getting-started/installation/) ≥ 0.19.1.
+Before using the theme, you need to install the [Zola](https://www.getzola.org/documentation/getting-started/installation/) ≥ 0.23.2.
 
 ## Quick Start
 
@@ -139,51 +139,89 @@ The following options should be under the `[extra]` in `zola.toml`
 - `timeformat` - the timeformat for the blog article published date
 - `timezone` - the timezone for the blog article published date
 - `edit_page` - whether to show the edit page in the github repo for your posts
+- `simplified_tags` - link post tags to a single tags page instead of the per-tag taxonomy pages (see below)
 - `menu` - set the menu items for your site
 - `contact_form_script_id` - the script id for the contact form based on [Google Script](https://github.com/en9inerd/learn-to-send-email-via-google-script-html-no-server)
-- `[extra.github]` - set the GitHub metadata for your site
+- `[extra.github]` - set the GitHub metadata for your site (`username`, `repo`, and optional `branch` used by the edit link, defaults to `master`)
 - `[extra.giscus]` - set the Giscus settings for your site to enable the comments. Please use own settings from the [Giscus](https://giscus.app/) website
-- `[extra.opengraph]` - set the Open Graph metadata for your site
+- `opengraph` - whether to add Open Graph and Twitter card metadata to pages
 - `[extra.pgp_key]` - set pgp key in the footer for certain pages
-- `social_links` - set the social media links in the footer
+- `social_links` - set the social media links in the footer. Supported platforms are defined in
+  `templates/partials/svg-icons.html`; to change them, put your own list in `data/socials.yml` of your site
 ...
+
+#### Simplified tags page
+
+With `simplified_tags = true`, post tags link to anchors on a single page rendered by `tags.html`.
+Create that page in `content/pages/tags.md`:
+
+```toml
++++
+title = "Tags"
+path = "tags"
+template = "tags.html"
++++
+```
+
+and stop Zola from rendering its own `/tags/` pages, which would use the same path:
+
+```toml
+taxonomies = [{ name = "tags", render = false }]
+```
 
 ### Templates
 
 All pages extend the `base.html`, and you can customize them as need.
 
-### Shortcodes
+### Components
 
-The theme provides some shortcodes to help you write your content:
+The theme provides some components to help you write your content. Zola 0.23
+replaced shortcodes with [Tera components](https://www.getzola.org/documentation/templates/overview/),
+so they are called with the `{{/*<name ... />*/}}` syntax instead of `name()`.
+
+Components are hygienic: they only see the arguments you pass, so `config` (and
+`page`, where the component reads front matter) must be passed explicitly. Values
+that are not strings are wrapped in braces, for example `size={100}`.
 
 `contact_form`
-The `contact_form` shortcode is based on [Google Apps Mail](https://github.com/en9inerd/learn-to-send-email-via-google-script-html-no-server) to send emails without a server.
+The `contact_form` component is based on [Google Apps Mail](https://github.com/en9inerd/learn-to-send-email-via-google-script-html-no-server) to send emails without a server.
 It depends on `contact_form_script_id` in the `zola.toml`.
 
 ```markdown
-{{/* contact_form() */}}
+{{/*<contact_form config />*/}}
 ```
 
 `cv`
-The `cv` shortcode is used to display the CV in the page. Data for CV is stored in yaml format in the `data/cv` directory.
+The `cv` component is used to display the CV in the page. Data for CV is stored in yaml format in the `data/cv` directory.
 
 ```markdown
-{{/* cv() */}}
+{{/*<cv config />*/}}
 ```
 
 `github_avatar`
-The `github_avatar` shortcode is used to display the GitHub avatar image. It depends on `extra.github.username` in the `zola.toml`. Also, you can pass size as an argument.
+The `github_avatar` component is used to display the GitHub avatar image. It depends on `extra.github.username` in the `zola.toml`. Also, you can pass size as an argument.
 
 ```markdown
-{{/* github_avatar(size=100) */}}
+{{/*<github_avatar config size={100} />*/}}
 ```
 
 `projects`
-The `projects` shortcode is used to display repositories from GitHub. It depends on `extra.github.username` in the `zola.toml` and `extra.repo_names` in page front matter to filter the repositories.
+The `projects` component is used to display repositories from GitHub. It depends on `extra.github.username` in the `zola.toml` and `extra.repo_names` in page front matter to filter the repositories.
 
 ```markdown
-{{/* projects() */}}
+{{/*<projects page config />*/}}
 ```
+
+### Migrating from a pre-0.23 version of this theme
+
+Zola 0.23 removed shortcodes and macros, so upgrading is a breaking change:
+
+- Rewrite shortcode calls in your content using the component syntax above.
+- Remove `{%/* import "macros.html" as macros */%}`; components are registered
+  globally and no longer need importing. Calls such as `macros::seo(...)` become
+  `{{/*<seo ... />*/}}`.
+- If you override `base.html`, note that the `lang` variable was renamed to
+  `html_lang` — it shadowed Zola's own `lang` and broke `get_section`.
 
 ## Reporting Issues
 

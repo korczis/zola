@@ -23,7 +23,7 @@
 
 use std::cell::Cell;
 use std::ffi::OsStr;
-use std::net::{IpAddr, SocketAddr, TcpListener};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
@@ -47,10 +47,11 @@ use time::macros::format_description;
 use time::{OffsetDateTime, UtcOffset};
 use tokio::sync::broadcast;
 
+use notify_debouncer_full::notify::ErrorKind;
 use notify_debouncer_full::{new_debouncer, notify::RecursiveMode};
 use relative_path::{RelativePath, RelativePathBuf};
 
-use errors::{Context, Error, Result, anyhow};
+use errors::{Error, Result, anyhow};
 use serde_json::json;
 use site::sass::compile_sass;
 use site::{BuildMode, Site, site_content_clear, site_content_get};
@@ -70,7 +71,7 @@ const METHOD_NOT_ALLOWED_TEXT: &[u8] = b"Method Not Allowed";
 const NOT_FOUND_TEXT: &[u8] = b"Not Found";
 
 // Templates used while rendering Markdown: reloading the registry isn't enough. See #2940.
-const ALWAYS_FULL_REBUILD: &[&str] = &["anchor-link.html"];
+// const ALWAYS_FULL_REBUILD: &[&str] = &["anchor-link.html"];
 
 // This is dist/livereload.min.js from the LiveReload.js v3.2.4 release
 const LIVE_RELOAD: &str = include_str!("livereload.js");
@@ -106,6 +107,19 @@ fn make_reload_message(path: &str) -> String {
     .to_string()
 }
 
+// https://github.com/getzola/zola/issues/2170
+fn strip_base_path<'a>(path_str: &'a str, base_path: &str) -> Option<&'a str> {
+    let base = base_path.trim_end_matches('/');
+    if base == "/" {
+        return Some(path_str);
+    }
+    if path_str == base {
+        return Some("/");
+    }
+
+    path_str.strip_prefix(base).filter(|rest| rest.starts_with('/'))
+}
+
 async fn handle_request(
     State(state): State<Arc<AppState>>,
     req: axum::extract::Request,
@@ -115,11 +129,10 @@ async fn handle_request(
     let mut root = state.static_root.clone();
     let original_root = root.clone();
 
-    if !path_str.starts_with(base_path) {
-        return not_found(&original_root);
-    }
-
-    let trimmed_path = &path_str[base_path.len() - 1..];
+    let trimmed_path = match strip_base_path(path_str, base_path) {
+        Some(path) => path,
+        None => return not_found(&original_root),
+    };
 
     let mut path = RelativePathBuf::new();
     // https://zola.discourse.group/t/percent-encoding-for-slugs/736
@@ -128,14 +141,7 @@ async fn handle_request(
         Err(_) => return not_found(&original_root),
     };
 
-    let decoded_path = if *base_path != "/" && decoded.starts_with(base_path) {
-        // Remove the base_path from the request path before processing
-        decoded[base_path.len()..].to_string()
-    } else {
-        decoded.to_string()
-    };
-
-    for c in decoded_path.split('/') {
+    for c in decoded.split('/') {
         path.push(c);
     }
 
@@ -467,11 +473,27 @@ fn create_new_site(
     // if no base URL provided, use socket address
     let base_url = base_url.map_or_else(
         || {
+            // Handle the 0.0.0.0 case and replace it with localhost for the URLs
+            let host = if interface.is_unspecified() {
+                if interface.is_ipv4() {
+                    Ipv4Addr::LOCALHOST.into()
+                } else {
+                    Ipv6Addr::LOCALHOST.into()
+                }
+            } else {
+                interface
+            };
+
             no_port_append = true;
-            address.to_string()
+            SocketAddr::new(host, interface_port).to_string()
         },
         |u| u.to_string(),
     );
+
+    // https://github.com/getzola/zola/issues/2170#issuecomment-3225548197
+    if base_url.starts_with("https://") {
+        no_port_append = true;
+    }
 
     let mut constructed_base_url = construct_url(&base_url, no_port_append, interface_port);
 
@@ -592,7 +614,15 @@ pub fn serve(
         if should_watch {
             debouncer
                 .watch(root_dir.join(entry), recursive_mode)
-                .with_context(|| format!("Can't watch `{}` for changes in folder `{}`. Does it exist, and do you have correct permissions?", entry, root_dir.display()))?;
+                .map_err(|e| {
+                    match e.kind {
+                        ErrorKind::MaxFilesWatch => {
+                            // https://github.com/getzola/zola/issues/1803
+                            anyhow!("Can't watch `{entry}`: OS file watch limit reached. Check how to raise it for your OS.")
+                        }
+                        _ => anyhow!("Can't watch `{entry}` for changes in folder `{}`. Does it exist, and do you have correct permissions?", root_dir.display())
+                    }
+                })?;
             watchers.push(entry.to_string());
         }
     }
@@ -632,8 +662,8 @@ pub fn serve(
 
             log::info!(
                 "Web server is available at {} (bound to {})\n",
-                &constructed_base_url.replace(&bind_address.to_string(), &local_addr.to_string()),
-                &local_addr
+                constructed_base_url.replace(&bind_address.to_string(), &local_addr.to_string()),
+                local_addr
             );
             if open && let Err(err) = open::that(&constructed_base_url) {
                 log::error!("Failed to open URL in your browser: {err}");
@@ -843,11 +873,13 @@ pub fn serve(
                                 .join(", ");
                             log::info!("-> Template file(s) changed {combined_paths}");
 
-                            let needs_full_rebuild = full_paths.iter().any(|p| {
-                                p.file_name()
-                                    .and_then(|n| n.to_str())
-                                    .is_some_and(|n| ALWAYS_FULL_REBUILD.contains(&n))
-                            });
+                            // let needs_full_rebuild = full_paths.iter().any(|p| {
+                            //     p.file_name()
+                            //         .and_then(|n| n.to_str())
+                            //         .is_some_and(|n| ALWAYS_FULL_REBUILD.contains(&n))
+                            // });
+                            // Temporary fix for https://github.com/getzola/zola/issues/3246
+                            let needs_full_rebuild = true;
                             if needs_full_rebuild {
                                 log::info!("Rebuilding the site");
                                 if let Some(s) = recreate_site() {
@@ -912,7 +944,7 @@ pub fn serve(
 
 #[cfg(test)]
 mod tests {
-    use super::{construct_url, create_new_site};
+    use super::{construct_url, create_new_site, strip_base_path};
     use crate::get_config_file_path;
     use std::net::{IpAddr, SocketAddr};
     use std::path::Path;
@@ -1073,7 +1105,25 @@ mod tests {
             None,
             Some("https://example.com/path/to/site"),
             false,
-            String::from("https://example.com:1111/path/to/site"),
+            String::from("https://example.com/path/to/site"),
         );
+    }
+
+    #[test]
+    fn can_strip_base_paths() {
+        let inputs = vec![
+            (("/", "/"), Some("/")),
+            (("/foo", "/"), Some("/foo")),
+            (("/foo", "/foo"), Some("/")),
+            (("/foo/bar", "/foo"), Some("/bar")),
+            (("/foo", "/bar"), None),
+            (("/foobar", "/foo"), None),
+            (("/foo/", "/foo/"), Some("/")),
+            (("/foo", "/foo/"), Some("/")),
+        ];
+
+        for ((a, b), expected) in inputs {
+            assert_eq!(strip_base_path(a, b), expected);
+        }
     }
 }

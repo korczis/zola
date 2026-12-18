@@ -239,6 +239,16 @@ impl Library {
     /// Sort all sections pages according to sorting method given
     /// Pages that cannot be sorted are set to the section.ignored_pages instead
     pub fn sort_section_pages(&mut self) {
+        // For determinism sake, we sort pages even if there is no sort_by in the front-matter
+        // Those don't get lower/higher though so it's out of the logic below
+        for section in self.sections.values_mut() {
+            if section.meta.sort_by == SortBy::None {
+                section.pages.sort();
+            }
+            // Never sorted by the logic below, whatever `sort_by` says, and templates see them too
+            section.hidden_pages.sort();
+        }
+
         let mut updates = AHashMap::new();
         for (path, section) in &self.sections {
             let pages: Vec<_> = section.pages.iter().map(|p| &self.pages[p]).collect();
@@ -465,22 +475,6 @@ impl Library {
             }
         }
 
-        // The loop above walks `self.pages`, which is an `AHashMap`, so the order
-        // pages were pushed in is the map's iteration order — different on every
-        // run of the same binary. `sort_section_pages` then re-sorts most
-        // sections and hides that, but `SortBy::None` returns early and keeps
-        // whatever order it was given, so a `sort_by = "none"` section listed its
-        // pages differently in every build. `hidden_pages` was never sorted at
-        // all.
-        //
-        // Give both a deterministic base order — by path, which is the on-disk
-        // order and the least surprising meaning for "unsorted" — before any
-        // configured sort is applied on top.
-        for section in self.sections.values_mut() {
-            section.pages.sort();
-            section.hidden_pages.sort();
-        }
-
         // And once we have all the pages assigned to their section, we sort them
         self.sort_section_pages();
         self.sort_section_subsections();
@@ -497,13 +491,6 @@ impl Library {
         let mut translations = vec![];
 
         if let Some(paths) = self.translations.get(canonical_path) {
-            // `paths` is an `AHashSet`, so iterating it directly hands templates a
-            // different order on every run of the same binary — two builds of a
-            // multilingual site emitted different HTML. Sort by path: it is the
-            // set's own key, so the order is total and needs no tie-break.
-            let mut paths: Vec<_> = paths.iter().collect();
-            paths.sort();
-
             for path in paths {
                 let (lang, permalink, title, path) = {
                     if let Some(s) = self.sections.get(path) {
@@ -517,6 +504,9 @@ impl Library {
             }
         }
 
+        // `paths` is a hash set, so without this the order changes with every run. One canonical
+        // path has at most one file per language, which makes the language a total order.
+        translations.sort_by(|a, b| a.lang.cmp(b.lang));
         translations
     }
 
@@ -534,6 +524,7 @@ mod tests {
     use super::*;
     use crate::{FileInfo, SortBy};
     use config::{LanguageOptions, TaxonomyConfig};
+    use std::collections::BTreeMap;
     use utils::slugs::SlugifyStrategy;
 
     #[test]
@@ -892,7 +883,7 @@ mod tests {
         let mut page = Page::default();
         page.file.path = PathBuf::from(path);
         page.lang = lang.to_owned();
-        let mut taxonomies = std::collections::BTreeMap::new();
+        let mut taxonomies = BTreeMap::new();
         for (name, terms) in taxo {
             taxonomies.insert(name.to_owned(), terms.iter().map(|t| t.to_string()).collect());
         }
@@ -1274,9 +1265,7 @@ mod tests {
 
         let found = library.find_translations(Path::new("content/about"));
         assert_eq!(found.len(), 4);
-        let paths: Vec<_> = found.iter().map(|t| t.path).collect();
-        let mut expected = paths.clone();
-        expected.sort();
-        assert_eq!(paths, expected, "translations must be returned in a deterministic order");
+        let langs: Vec<_> = found.iter().map(|t| t.lang).collect();
+        assert_eq!(langs, ["de", "en", "fr", "it"], "translations must be ordered by language");
     }
 }

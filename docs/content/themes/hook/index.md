@@ -3,17 +3,17 @@
 title = "Hook"
 description = "Clean and simple personal site/blog theme"
 template = "theme.html"
-date = 2025-08-27T21:56:55+02:00
+date = 2026-11-01T20:25:55+01:00
 
 [taxonomies]
 theme-tags = []
 
 [extra]
-created = 2025-08-27T21:56:55+02:00
-updated = 2025-08-27T21:56:55+02:00
+created = 2026-11-01T20:25:55+01:00
+updated = 2026-11-01T20:25:55+01:00
 repository = "https://github.com/InputUsername/zola-hook.git"
 homepage = "https://github.com/InputUsername/zola-hook"
-minimum_version = "0.19.0"
+minimum_version = "0.23.0"
 license = "MIT"
 demo = "https://inputusername.github.io/zola-hook/"
 

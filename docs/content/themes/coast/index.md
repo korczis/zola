@@ -3,17 +3,17 @@
 title = "coast"
 description = "A simple theme for Zola that evokes the feel the sea breeze."
 template = "theme.html"
-date = 2026-06-21T20:04:17+09:00
+date = 2026-11-30T13:44:06+09:00
 
 [taxonomies]
 theme-tags = ['light', 'simple', 'mermaid', 'katex']
 
 [extra]
-created = 2026-06-21T20:04:17+09:00
-updated = 2026-06-21T20:04:17+09:00
+created = 2026-11-30T13:44:06+09:00
+updated = 2026-11-30T13:44:06+09:00
 repository = "https://github.com/Myxogastria0808/coast.git"
 homepage = "https://github.com/Myxogastria0808/coast/"
-minimum_version = "0.19.0"
+minimum_version = "0.23.0"
 license = "MIT"
 demo = "https://zola-coast-theme.netlify.app/"
 
@@ -47,6 +47,9 @@ This theme can be used **mermaid** and **katex**.
 ## Setup Environment
 
 1. Install zola
+
+> [!IMPORTANT]
+> coast requires Zola **0.23.0 or later**. For Zola 0.22 and earlier, use the shortcode-based version of coast from before the migration.
 
 Please install zola by referring to the following.
 
@@ -312,7 +315,7 @@ My name is Myxogastria0808, and I like the sea too!
 
 I create a logo for my blog theme named "coast".
 
-{{/* image(path="/content/coast/coast.png") */}}
+{{/* <image path="/content/coast/coast.png" /> */}}
 
 ```
 
@@ -347,12 +350,12 @@ fn main() {
 ### Image
 
 ```
-{{/* image(path="/image/path") */}}
+{{/* <image path="/image/path" /> */}}
 ```
 
-You can add `width=int`, `height=int`, and `caption=String` as options for image shortcode.
+You can add `width={int}`, `height={int}`, and `caption="String"` as options for the image component.
 
-You can see the image shortcode examples below.
+You can see the image component examples below.
 
 - markdown example
 
@@ -365,7 +368,7 @@ You can see the image shortcode examples below.
 #### Example applying all of `width`, `height`, and `caption`
 
 ```
-{{/* image(path="/content/sample/image.jpg", width=1000, height=200, caption="caption") */}}
+{{/* <image path="/content/sample/image.jpg" width={1000} height={200} caption="caption" /> */}}
 ```
 
 ![image](https://raw.githubusercontent.com/Myxogastria0808/coast/refs/heads/main/assets/image.png)
@@ -394,21 +397,21 @@ $$
 ### mermaid
 
 ```
-{%/* mermaid() */%}
+{%/* <mermaid> */%}
 <mermaid's syntax expression>
-{%/* end */%}
+{%/* </mermaid> */%}
 ```
 
 #### Example
 
 ```
-{%/* mermaid() */%}
+{%/* <mermaid> */%}
 graph TD;
     A-->B;
     A-->C;
     B-->D;
     C-->D;
-{%/* end */%}
+{%/* </mermaid> */%}
 ```
 
 ![mermaid](https://raw.githubusercontent.com/Myxogastria0808/coast/refs/heads/main/assets/mermaid.png)
@@ -416,17 +419,17 @@ graph TD;
 ### note
 
 ```
-{%/* note() */%}
+{%/* <note> */%}
 Contents of the note.
-{%/* end */%}
+{%/* </note> */%}
 ```
 
 #### Example
 
 ```
-{%/* note() */%}
+{%/* <note> */%}
 This is a note.
-{%/* end */%}
+{%/* </note> */%}
 ```
 
 ![note](https://raw.githubusercontent.com/Myxogastria0808/coast/refs/heads/main/assets/note.png)
@@ -434,17 +437,17 @@ This is a note.
 ### tip
 
 ```
-{%/* tip() */%}
+{%/* <tip> */%}
 Contents of the tip.
-{%/* end */%}
+{%/* </tip> */%}
 ```
 
 #### Example
 
 ```
-{%/* tip() */%}
+{%/* <tip> */%}
 This is a tip.
-{%/* end */%}
+{%/* </tip> */%}
 ```
 
 ![tip](https://raw.githubusercontent.com/Myxogastria0808/coast/refs/heads/main/assets/tip.png)
@@ -452,17 +455,17 @@ This is a tip.
 ### important
 
 ```
-{%/* important() */%}
+{%/* <important> */%}
 Contents of the important.
-{%/* end */%}
+{%/* </important> */%}
 ```
 
 #### Example
 
 ```
-{%/* important() */%}
+{%/* <important> */%}
 This is a important.
-{%/* end */%}
+{%/* </important> */%}
 ```
 
 ![important](https://raw.githubusercontent.com/Myxogastria0808/coast/refs/heads/main/assets/important.png)
@@ -470,17 +473,17 @@ This is a important.
 ### warning
 
 ```
-{%/* warning() */%}
+{%/* <warning> */%}
 Contents of the warning.
-{%/* end */%}
+{%/* </warning> */%}
 ```
 
 #### Example
 
 ```
-{%/* warning() */%}
+{%/* <warning> */%}
 This is a warning.
-{%/* end */%}
+{%/* </warning> */%}
 ```
 
 ![warning](https://raw.githubusercontent.com/Myxogastria0808/coast/refs/heads/main/assets/warning.png)
@@ -488,17 +491,17 @@ This is a warning.
 ### caution
 
 ```
-{%/* caution() */%}
+{%/* <caution> */%}
 Contents of the caution
-{%/* end */%}
+{%/* </caution> */%}
 ```
 
 #### Example
 
 ```
-{%/* caution() */%}
+{%/* <caution> */%}
 This is a caution.
-{%/* end */%}
+{%/* </caution> */%}
 ```
 
 ![caution](https://raw.githubusercontent.com/Myxogastria0808/coast/refs/heads/main/assets/caution.png)

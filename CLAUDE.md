@@ -35,7 +35,7 @@ cargo build --release --features alloc-stats   # + per-phase allocation counts i
 ```
 
 The underlying cargo commands. CI's "Build & Test" runs the first three on six
-targets; "Engineering checks" (`engineering.yml`) adds the clippy ratchet,
+targets and then builds `docs/` with the result; "Engineering checks" (`engineering.yml`) adds the clippy ratchet,
 `generate --check`, the tooling tests and the commit-time doctrine tier:
 
 ```bash
@@ -178,7 +178,8 @@ config change rebuilds the whole `Site`. Live reload is a WebSocket; build error
 - **Anything templates iterate must have a stable order.** `tera` is built with `preserve_order`
   and `PageFrontMatter.taxonomies` is a `BTreeMap`, because a `HashMap` anywhere on that path makes
   two runs of the same binary emit different HTML. `Library` itself is hash-keyed, so whatever is
-  collected by iterating it is sorted by path (`populate_sections`, `find_translations`). Tests:
+  collected by iterating it gets an order: pages by path (`sort_section_pages`), translations by
+  language (`find_translations`). Tests:
   `render::cache::tests::taxonomies_serialize_in_a_stable_order` and the ordering tests at the end
   of `components/content/src/library.rs`.
 - CLI flags are defined in `src/cli.rs`, which `build.rs` `include!`s to generate man pages and shell

@@ -22,6 +22,9 @@ Everything it produces — the harness, the evidence, the rejected experiments �
 lives in [`docs/performance/`](docs/performance/README.md). Start with
 [`FINAL-REPORT.md`](docs/performance/FINAL-REPORT.md).
 
+The fork is merged with upstream 0.23.6. The measurements below were taken before
+that merge, against 0.23.3, and have not been repeated since.
+
 ### What changed, and what it bought
 
 Measured on an Apple M4 Pro (12 cores, 24 GiB), release builds, in a single
@@ -88,11 +91,12 @@ bypassable through its fallback search locations
 
 Two, both deliberate and both in [`CHANGELOG.md`](CHANGELOG.md):
 
-* **Deterministic output.** Upstream produces different bytes on two runs of the
-  same binary for any page with more than one taxonomy, because `page.taxonomies`
-  and Tera's own maps were hash-ordered. Here they iterate in a stable order and
-  `page.taxonomies` is sorted by name. This changes output for templates that
-  iterate a map — by reordering it, never by changing its content.
+* **Deterministic output.** Upstream 0.23.3 produced different bytes on two runs
+  of the same binary for any page with more than one taxonomy, because
+  `page.taxonomies` and Tera's own maps were hash-ordered. Here they iterate in a
+  stable order and `page.taxonomies` is sorted by name. This changes output for
+  templates that iterate a map — by reordering it, never by changing its content.
+  Upstream has since made the same change; only `hidden_pages` still differs.
 * **`zola build --timings`.** A developer diagnostic that prints a hierarchical
   breakdown of every build phase plus per-item costs inside the parallel ones.
   Disabled state costs one relaxed atomic load per instrumentation point.

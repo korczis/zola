@@ -31,9 +31,9 @@ work while that was true.
 ## Decision
 
 Order is fixed where data leaves a hash container, not in each template function. `tera` is
-built with `preserve_order`, `PageFrontMatter.taxonomies` is a `BTreeMap`, and `Library` sorts
-by path whatever it collects by iterating its maps: unsorted section pages, hidden pages and
-translations.
+built with `preserve_order`, `PageFrontMatter.taxonomies` is a `BTreeMap`, and `Library` orders
+whatever it collects by iterating its maps: unsorted section pages and hidden pages by path,
+translations by language.
 
 ## Alternatives
 
@@ -45,7 +45,8 @@ translations.
 
 - A new hash container on the path to a template needs an explicit order and a test.
 - The output differs from older Zola versions in order, never in content (`CHANGELOG.md`).
-- Upstream sorts translations by language and this fork by path, so a merge has to choose one.
+- Upstream made the same choice in `543e69d6`, except for `hidden_pages`. The fork took over
+  upstream's order for translations when it merged 0.23.6.
 
 ## Evidence
 

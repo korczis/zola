@@ -55,3 +55,7 @@ git fetch upstream
 git rev-list --left-right --count HEAD...upstream/master
 git merge-tree --write-tree --messages HEAD upstream/master | grep '^CONFLICT'
 ```
+
+`upstream/master` at `9e243b4e` (0.23.6) was merged the same day. The table still says which changes
+only the fork has. The resolution kept the fork's file hash cache, which checks the time and size of
+a file and does not hold its lock while reading, and took upstream's order for translations.

@@ -3,17 +3,17 @@
 title = "tanuki"
 description = "A whimsical, Nintendo-inspired Zola theme with Catppuccin colors, Geist typography, and Lucide icons. Supports documentation (with versioning), e-books, blog/landing pages, and product landing pages. Named after the playful Japanese raccoon dog (タヌキ)."
 template = "theme.html"
-date = 2026-04-11T12:49:11+02:00
+date = 2026-11-29T09:38:17+01:00
 
 [taxonomies]
 theme-tags = []
 
 [extra]
-created = 2026-04-11T12:49:11+02:00
-updated = 2026-04-11T12:49:11+02:00
+created = 2026-11-29T09:38:17+01:00
+updated = 2026-11-29T09:38:17+01:00
 repository = "https://github.com/raskell-io/tanuki"
 homepage = "https://github.com/raskell-io/tanuki"
-minimum_version = "0.19.0"
+minimum_version = "0.23.0"
 license = "MIT"
 demo = "https://tanuki.raskell.io"
 
@@ -37,7 +37,7 @@ homepage = "https://raskell.io"
 
 <p align="center">
   <a href="https://www.getzola.org/">
-    <img alt="Zola" src="https://img.shields.io/badge/Zola-0.19+-000000?logo=zola&logoColor=white&style=for-the-badge">
+    <img alt="Zola" src="https://img.shields.io/badge/Zola-0.23+-000000?logo=zola&logoColor=white&style=for-the-badge">
   </a>
   <a href="https://catppuccin.com/">
     <img alt="Catppuccin" src="https://img.shields.io/badge/Catppuccin-cba6f7?style=for-the-badge">
@@ -73,6 +73,17 @@ homepage = "https://raskell.io"
 - **Keyboard Navigation** — Arrow keys for prev/next, `/` for search
 - **SEO & Accessibility** — JSON-LD structured data, ARIA landmarks, semantic HTML
 
+## Requirements
+
+Tanuki requires **Zola 0.23 or later** (Tera v2 templates, Giallo syntax
+highlighting). On Zola 0.19 to 0.21, use the
+[`zola-0.19-0.21`](https://github.com/raskell-io/tanuki/tree/zola-0.19-0.21)
+tag instead:
+
+```bash
+git clone --branch zola-0.19-0.21 https://github.com/raskell-io/tanuki themes/tanuki
+```
+
 ## Installation
 
 ```bash
@@ -96,9 +107,10 @@ title = "My Project Docs"
 theme = "tanuki"
 build_search_index = true
 
-[markdown]
-highlight_code = true
-highlight_theme = "css"
+[markdown.highlighting]
+theme = "catppuccin-mocha"
+style = "class"
+data_attr_position = "both"
 
 [extra]
 mode = "docs"
@@ -113,6 +125,31 @@ list = [
 ]
 ```
 
+### Code-Block Validation (optional)
+
+Code blocks always get a copy button and a language label. A site can also have
+them validated in the browser by supplying a WASM validator:
+
+```toml
+[extra.code_validation]
+wasm_module = "/wasm/my_validator.js"          # required to enable
+language = "kdl"                               # default: "kdl"
+playground_url = "https://example.com/play/"   # optional; adds a link on success
+skip_paths = ["/reference/directives"]         # optional; pages of partial snippets
+```
+
+Blocks in `language` get a Validate button. On success, and only when
+`playground_url` is set, a link appears that opens the snippet in that
+playground.
+
+The module is loaded lazily on first use and must export `default` (an init
+function) and `validate`; `init_panic_hook` is called if exported. `validate`
+should return `{ valid, errors, warnings }`. Ship it from your own site's
+`static/`, not from the theme.
+
+Without this section the theme never loads a validator and never adds a Validate
+button.
+
 ### Book Mode
 
 ```toml
@@ -121,9 +158,10 @@ title = "The Complete Guide"
 theme = "tanuki"
 build_search_index = true
 
-[markdown]
-highlight_code = true
-highlight_theme = "css"
+[markdown.highlighting]
+theme = "catppuccin-mocha"
+style = "class"
+data_attr_position = "both"
 
 [extra]
 mode = "book"
@@ -142,9 +180,10 @@ taxonomies = [
     { name = "tags", feed = true },
 ]
 
-[markdown]
-highlight_code = true
-highlight_theme = "css"
+[markdown.highlighting]
+theme = "catppuccin-mocha"
+style = "class"
+data_attr_position = "both"
 
 [extra]
 mode = "blog"
@@ -160,6 +199,26 @@ url = "/blog/"
 [[extra.nav]]
 name = "About"
 url = "/about/"
+```
+
+### Syntax Highlighting
+
+With `style = "class"` in `[markdown.highlighting]`, Zola writes the theme CSS
+into the output directory and Tanuki links it: `giallo.css` for a single
+`theme`, or `giallo-light.css` / `giallo-dark.css` (by `prefers-color-scheme`)
+when `light_theme` and `dark_theme` are set. With the default inline style no
+stylesheet is needed. `data_attr_position = "both"` puts `data-lang` on the
+`<pre>` as well, which the language label uses in blog mode. Theme names come
+from [Giallo](https://github.com/getzola/giallo?tab=readme-ov-file#built-in).
+
+## Components
+
+The reusable pieces in `templates/macros/` are Tera components, available in
+any template or in Markdown content without an import, for example:
+
+```jinja
+{{/*<posts.post_list pages={section.pages} limit={6} />*/}}
+{{/*<ui.button text="Learn more" url="/about/" />*/}}
 ```
 
 ## Keyboard Shortcuts

@@ -12,13 +12,13 @@
   Only the order changes — never which entries are present.
 
   Two further paths reached templates from a hash container and are now ordered
-  by path as well:
+  as well:
 
   - `section.pages` for a section with `sort_by = "none"`, and `hidden_pages`
-    for any section. Neither was ever sorted, so an unsorted section listed its
-    pages in a different order in every build.
-  - `page.translations` / `section.translations`, which came straight out of a
-    hash set, so a multilingual site emitted a different translation order in
+    for any section, by path. Neither was ever sorted, so an unsorted section
+    listed its pages in a different order in every build.
+  - `page.translations` / `section.translations`, by language. They came straight
+    out of a hash set, so a multilingual site emitted a different translation order in
     every build.
 
   A site using either — an unsorted section, or any translation — was not
@@ -102,6 +102,32 @@ output verified for each change. Details and the rejected experiments are in
 - `zola build --timings` prints a per-phase breakdown of the build, with
   per-item costs for the parallel phases. It is a developer diagnostic; a build
   without the flag pays one relaxed atomic load per instrumentation point.
+
+## 0.23.6 (2026-09-12)
+
+- Update tera version to support component implicit params
+
+## 0.23.5 (2026-09-11)
+
+- Fix `text_direction` not being wired up correctly and causing compilation errors when used in templates
+- Fix `get_taxonomy_url` in templated content not finding anything
+- Fix `get_taxonomy`, `get_taxonomy_term` and `get_taxonomy_url` not finding taxonomies via names if they differ when slugified
+- Update tera, adding back `locale` param to the `date` filter
+- Fix dark borders around PNG when resizing images
+- Cache results of `get_hash`
+- Rebuild whole site on any template change in `zola serve`, a smarter reload will come later
+
+## 0.23.4 (2026-08-20)
+
+- Fix another `get_url` bug adding a trailing slash for non default language
+- Fix `index.<default_language>.md` paths collision
+- Fix sitemap `<lastmod>` emitting invalid dates (eg a datetime without a timezone) for sitemap validation
+- Fix `get_url` returning links to pages/sections with `render = false`
+- Various fixes with `zola serve` -u/-i flags
+- Date sorting is now using descending permalink as tie breaker instead of ascending to match date sorting
+- Cache result of `get_url(..., cachebust=true)`
+- Do not error when setting heading ids in content with a Tera error
+- Properly merge taxonomies terms when needed after slugification
 
 ## 0.23.3 (2026-08-11)
 
