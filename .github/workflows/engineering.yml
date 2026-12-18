@@ -16,6 +16,7 @@ on:
       - ".githooks/**"
       - "docs/architecture/**"
       - "docs/performance/**"
+      - "docs/doctrine/**"
       - ".github/workflows/engineering.yml"
   pull_request:
     paths:
@@ -26,6 +27,7 @@ on:
       - ".githooks/**"
       - "docs/architecture/**"
       - "docs/performance/**"
+      - "docs/doctrine/**"
       - ".github/workflows/engineering.yml"
 
 permissions:
@@ -63,3 +65,26 @@ jobs:
 
       - name: Tooling tests
         run: scripts/dev.sh test-tooling
+
+  Doctrine:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The output-equivalence pillar compares against the merge base, which
+          # a shallow clone does not have.
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The registry must not claim a rule is enforced when no checker exists.
+      - name: Registry integrity
+        run: scripts/dev.sh doctrine self-test
+
+      # The commit-time tier: reads files, never compiles. Under a second.
+      # The pre-push tier (clippy ratchet, output equivalence) is covered by the
+      # Lint job above and by `quality-full` before a PR; running two release
+      # builds on every push would not buy more than it costs.
+      - name: Doctrine (pre-commit tier)
+        run: scripts/dev.sh doctrine check --tier pre-commit

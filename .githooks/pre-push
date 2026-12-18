@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Opt-in pre-push hook, installed alongside pre-commit by
+# `scripts/dev.sh hooks install`.
+#
+# This is where the expensive tier lives: the checks that need a compiler or a
+# release build. The split from pre-commit is the whole design — commit-time
+# stays under a second so nobody learns to bypass it, and everything that has to
+# compile waits until you are about to make the work somebody else's problem.
+#
+# What it runs:
+#   * the clippy ratchet (RTCH)
+#   * output equivalence (OUT), when the change touches the output path
+#
+# It does NOT run the test suite. `cargo test --workspace` belongs to
+# `scripts/dev.sh quality`, which you run deliberately; putting it here would
+# make every push take minutes and train people to pass --no-verify.
+set -uo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root" || exit 1
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "pre-push: python3 not installed, skipping the doctrine tier."
+  exit 0
+fi
+
+echo "pre-push: doctrine (pre-push tier)…"
+if ! scripts/dev.sh doctrine check --tier pre-push --changed; then
+  echo
+  echo "pre-push: a doctrine pillar failed."
+  echo "    Why the rule exists:  scripts/dev.sh doctrine explain <ID>"
+  echo "    Deliberate exception:"
+  echo "        ZOLA_DOCTRINE_BYPASS=<ID> ZOLA_BYPASS_REASON=\"why\" git push ..."
+  exit 1
+fi
+
+exit 0

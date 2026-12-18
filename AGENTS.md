@@ -58,6 +58,7 @@ it.
 | why an architectural choice was made | `docs/architecture/decisions/` |
 | what users are told | `docs/content/documentation/` |
 | what we have published about this work, and its evidence | `docs/papers/` |
+| which rules are machine-checked, and where they run | `docs/doctrine/INDEX.md` (generated) |
 
 Do not restate these in new documents. Link to them.
 
@@ -79,6 +80,35 @@ only deliberately.
 `scripts/dev.sh check` is the fast tier for use while editing;
 `scripts/dev.sh quality-full` adds generated-file drift and tooling tests and is
 what to run before opening a PR.
+
+### Doctrine
+
+The rules in this file that a machine can check are registered as pillars in
+`docs/doctrine/`, one document each, with `INDEX.md` as the generated
+enforcement matrix:
+
+```bash
+scripts/dev.sh doctrine list             # what exists, and where each one runs
+scripts/dev.sh doctrine check --changed  # only the pillars this change touches
+scripts/dev.sh doctrine explain SEC      # why a rule exists, before arguing with it
+scripts/dev.sh doctrine debt             # what the ratchets currently tolerate
+```
+
+A failing pillar prints the command that explains it. Two of them — `SAFE` and
+`SEC` — carry a recorded baseline: findings that predate the pillar are
+grandfathered, and the gate only stops the list growing. `doctrine debt` prints
+that list; it is a real to-do list, not an exemption.
+
+A deliberate exception is available and costs one sentence:
+
+```bash
+ZOLA_DOCTRINE_BYPASS=SEC ZOLA_BYPASS_REASON="why" git commit ...
+```
+
+A bypass without a reason is refused; one with a reason is recorded in
+`.claude/audit/bypass.jsonl`, which is committed. That is why `--no-verify` is
+banned below — not because skipping a check is always wrong, but because
+skipping it invisibly is.
 
 How much validation a change needs depends on what it touches.
 `scripts/dev.sh impact` prints the classification and the required gates:
@@ -136,6 +166,10 @@ alternative you rejected, before adding it.
 There is effectively none. Do not introduce any without a comment that proves
 soundness and a measurement that shows it is worth it. "It should be faster" is
 not a measurement.
+
+The comment half is now checked — `docs/doctrine/SAFE-unsafe-discipline.md`, and
+the count per file is a ratchet. The measurement half is still a review
+question.
 
 ## Compatibility
 

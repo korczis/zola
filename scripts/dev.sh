@@ -7,6 +7,8 @@
 #   scripts/dev.sh quality-full    quality + generated files + tooling tests
 #   scripts/dev.sh generate        rewrite every generated document
 #   scripts/dev.sh impact [args]   what did I change, how risky, what docs
+#   scripts/dev.sh doctrine <cmd>  named rules with checkers: list|check|explain|debt
+#   scripts/dev.sh equiv <cmd>     output equivalence: record|compare|status|clean
 #   scripts/dev.sh clippy [args]   lint ratchet: --list, --update
 #   scripts/dev.sh map             workspace map + architecture invariants
 #   scripts/dev.sh perf-index      PERF-* backlog integrity (check|open|json)
@@ -92,6 +94,12 @@ cmd_check() {
 
 quality_steps() {
   step "cargo fmt --check" cargo fmt --check
+  # Reads files, never compiles: under a second, so it runs in every tier.
+  if has_python; then
+    step "doctrine (pre-commit tier)" python3 scripts/dev/doctrine.py check --tier pre-commit
+  else
+    printf '\n=== doctrine: SKIPPED (python3 not installed)\n'
+  fi
   if has_clippy && has_python; then
     step "clippy (no new warnings)" python3 scripts/dev/clippy_gate.py
   elif has_clippy; then
@@ -113,6 +121,8 @@ cmd_quality_full() {
     step "generated files up to date" "$ROOT/scripts/dev.sh" generate --check
     step "tooling tests" "$ROOT/scripts/dev.sh" test-tooling
     step "papers" "$ROOT/scripts/dev.sh" papers validate
+    # OUT wants two release builds, so it belongs here rather than in `quality`.
+    step "doctrine (pre-push tier)" python3 scripts/dev/doctrine.py check --tier pre-push
     printf '\n=== change impact (informational)\n'
     python3 scripts/dev/impact.py || true
   else
@@ -146,12 +156,14 @@ cmd_generate() {
     local rc=0
     python3 scripts/dev/repo_map.py check || rc=1
     python3 scripts/dev/perf_index.py check || rc=1
+    python3 scripts/dev/doctrine.py index-check || rc=1
     python3 scripts/papers/papers.py index --check || rc=1
     papers_figures_check || rc=1
     return $rc
   fi
   python3 scripts/dev/perf_index.py generate || return 1
   python3 scripts/dev/repo_map.py generate || return 1
+  python3 scripts/dev/doctrine.py generate || return 1
   python3 scripts/papers/papers.py index || return 1
   papers_figures_generate || return 1
 }
@@ -231,7 +243,9 @@ cmd_hooks() {
   case "$sub" in
     install)
       git config core.hooksPath .githooks
-      echo "git hooks enabled from .githooks/ (pre-commit runs 'scripts/dev.sh check')."
+      echo "git hooks enabled from .githooks/:"
+      echo "    pre-commit   fast gate + generated-file drift + doctrine (seconds)"
+      echo "    pre-push     doctrine pre-push tier: clippy ratchet, output equivalence"
       echo "Disable again with: scripts/dev.sh hooks uninstall"
       ;;
     uninstall)
@@ -274,6 +288,8 @@ case "$CMD" in
   quality-full) cmd_quality_full ;;
   generate)     cmd_generate "$@" ;;
   impact)       require_python impact && exec python3 scripts/dev/impact.py "$@" ;;
+  doctrine)     require_python doctrine && exec python3 scripts/dev/doctrine.py "$@" ;;
+  equiv)        require_python equiv && exec python3 scripts/dev/equiv.py "$@" ;;
   map)          require_python map && exec python3 scripts/dev/repo_map.py "${1:-check}" ;;
   perf-index)   require_python perf-index && exec python3 scripts/dev/perf_index.py "${1:-check}" ;;
   clippy)       require_python clippy && exec python3 scripts/dev/clippy_gate.py "$@" ;;

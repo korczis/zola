@@ -1,0 +1,108 @@
+# The doctrine registry.
+#
+# A pillar is a named engineering rule that a machine can check. Every entry
+# here must have all four of:
+#
+#   * `policy`   — a document under docs/doctrine/ that states the rule, the
+#                  banned patterns, the safe patterns and the exemption markers;
+#   * `checker`  — an id implemented in scripts/dev/doctrine.py that can FAIL;
+#   * `tier`     — where it runs (pre-commit / pre-push / ci / advisory);
+#   * `bypass`   — the documented escape hatch, or "none".
+#
+# A pillar without a working checker is a slogan. `scripts/dev.sh doctrine check
+# --self-test` fails if any entry here has no implementation, and the tooling
+# tests fail if a policy document is missing. This is deliberate: the failure
+# mode being designed against is a doctrine that grows faster than its
+# enforcement, at which point nobody can tell which rules are real.
+#
+# `scope` is a list of path prefixes. `doctrine check --changed` runs only the
+# pillars whose scope intersects the changed files.
+
+[meta]
+version = "1.0.0"
+
+# ---------------------------------------------------------------- established
+# These five already ran as separate tools before the registry existed. Naming
+# them changes nothing about what they do; it makes them addressable, so that
+# `doctrine explain LAYR` answers "why does this fail" without archaeology.
+
+[pillar.LAYR]
+name = "Crate Layering"
+summary = "A crate must not depend on something above it, and two edges are forbidden outright."
+policy = "docs/doctrine/LAYR-crate-layering.md"
+checker = "layering"
+tier = "pre-commit"
+scope = ["components/", "Cargo.toml", "scripts/dev/components.toml"]
+bypass = "none"
+
+[pillar.GEN]
+name = "Generated Integrity"
+summary = "Generated documents are rewritten by their generator, never edited by hand."
+policy = "docs/doctrine/GEN-generated-integrity.md"
+checker = "generated"
+tier = "pre-commit"
+scope = ["docs/architecture/", "docs/performance/", "docs/papers/", "components/", "scripts/"]
+bypass = "none"
+
+[pillar.RTCH]
+name = "Debt Ratchet"
+summary = "Recorded lint debt may only decrease, and only when the win is banked deliberately."
+policy = "docs/doctrine/RTCH-debt-ratchet.md"
+checker = "ratchet"
+tier = "pre-push"
+scope = ["components/", "src/"]
+bypass = "none"
+
+[pillar.EVID]
+name = "Evidence"
+summary = "A backlog item closes by citing what delivered it; a paper's numbers resolve to an artifact."
+policy = "docs/doctrine/EVID-evidence.md"
+checker = "evidence"
+tier = "pre-commit"
+scope = ["docs/performance/", "docs/papers/"]
+bypass = "none"
+
+[pillar.DOCI]
+name = "Documentation Impact"
+summary = "The documents that describe changed behaviour are acknowledged, not silently ignored."
+policy = "docs/doctrine/DOCI-documentation-impact.md"
+checker = "doc_impact"
+tier = "advisory"
+scope = ["components/", "src/", "docs/"]
+bypass = "advisory — never blocks"
+
+# ---------------------------------------------------------------------- new
+
+[pillar.SAFE]
+name = "Unsafe Discipline"
+summary = "Every `unsafe` block carries a SAFETY comment that proves it; the count is a ratchet."
+policy = "docs/doctrine/SAFE-unsafe-discipline.md"
+checker = "unsafe_discipline"
+tier = "pre-commit"
+scope = ["components/", "src/"]
+bypass = "none"
+
+[pillar.SEC]
+name = "Security"
+summary = "Secrets, command construction, unbounded network reads and patched dependencies are checked at commit time."
+policy = "docs/doctrine/SEC-security.md"
+checker = "security"
+tier = "pre-commit"
+scope = ["components/", "src/", "Cargo.toml", "vendor/"]
+bypass = "per-site `// SEC:<RULE>_OK — reason` marker"
+
+[pillar.OUT]
+name = "Output Equivalence"
+summary = "A change to the output path proves the bytes it writes are unchanged, or says which bytes moved and why."
+policy = "docs/doctrine/OUT-output-equivalence.md"
+checker = "output_equivalence"
+tier = "pre-push"
+scope = [
+  "components/site/src/queue.rs",
+  "components/site/src/lib.rs",
+  "components/render/src/cache.rs",
+  "components/render/src/",
+  "components/markdown/src/",
+  "components/templates/src/",
+]
+bypass = "none — but the checker reports, it does not guess"

@@ -1,0 +1,47 @@
+{
+  "$comment": [
+    "Project settings for Claude Code, committed so every session in this repo",
+    "gets the same guards. Nothing here is required to build, test or contribute",
+    "to Zola — see .claude/README.md.",
+    "",
+    "The hooks apply rules that already exist in AGENTS.md and docs/doctrine/.",
+    "They are not a second policy; they are the earliest of the places the one",
+    "policy is applied, when the fix is still one command away.",
+    "",
+    "guard-bash uses `ask`, not `deny`: each command it catches is legitimate",
+    "occasionally, and the user is the right person to decide. What the hook",
+    "guarantees is that it never happens silently."
+  ],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-generated.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.sh"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/session-orient.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -2,9 +2,10 @@
 # Opt-in pre-commit hook. Enable with `scripts/dev.sh hooks install`,
 # disable with `scripts/dev.sh hooks uninstall`.
 #
-# Deliberately cheap: formatting, a type check, and the generated-file drift
-# check. No test suite, no clippy, no benchmarks — those belong in
-# `scripts/dev.sh quality` before you push, not in every commit.
+# Deliberately cheap: formatting, a type check, the generated-file drift check,
+# and the doctrine pillars that only read files. No test suite, no clippy, no
+# release build — those are in `.githooks/pre-push`, because a commit hook that
+# takes a minute gets bypassed, and a bypassed hook enforces nothing.
 set -uo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
@@ -34,6 +35,22 @@ if command -v python3 >/dev/null 2>&1; then
     echo
     echo "pre-commit: a generated file is out of date."
     scripts/dev.sh generate --check
+    fail=1
+  fi
+
+  # The commit-time doctrine tier. Under a second: it reads files and never
+  # compiles. `--changed` limits it to the pillars whose scope this commit
+  # touches, so an unrelated commit pays almost nothing.
+  echo
+  if ! scripts/dev.sh doctrine check --tier pre-commit --changed; then
+    echo
+    echo "pre-commit: a doctrine pillar failed."
+    echo "    Why the rule exists:  scripts/dev.sh doctrine explain <ID>"
+    echo "    Recorded debt:        scripts/dev.sh doctrine debt"
+    echo "    Deliberate exception:"
+    echo "        ZOLA_DOCTRINE_BYPASS=<ID> ZOLA_BYPASS_REASON=\"why\" git commit ..."
+    echo "    (a bypass is recorded in .claude/audit/bypass.jsonl; --no-verify is not"
+    echo "     an alternative — it leaves no trace, which is why AGENTS.md bans it)"
     fail=1
   fi
 fi

@@ -1,0 +1,18 @@
+{
+  "SAFE": {
+    "sites": {
+      "src/alloc_stats.rs": 9
+    },
+    "total": 9
+  },
+  "SEC": {
+    "sites": {
+      "components/link_checker/src/lib.rs::NO_TIMEOUT": 1,
+      "components/link_checker/src/lib.rs::UNBOUNDED_FETCH": 1,
+      "components/templates/src/functions/load_data.rs::NO_TIMEOUT": 2,
+      "components/templates/src/functions/load_data.rs::UNBOUNDED_FETCH": 1
+    },
+    "total": 5
+  },
+  "comment": "Recorded debt for the ratcheting doctrine pillars. Written by `scripts/dev.sh doctrine --update`. A count may only go down, and only deliberately: see docs/doctrine/README.md."
+}
