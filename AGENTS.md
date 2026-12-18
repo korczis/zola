@@ -55,7 +55,7 @@ it.
 | how a build executes, in order | `CLAUDE.md`, `docs/performance/ARCHITECTURE.md` |
 | what is slow and why we think so | `docs/performance/HOTSPOTS.md` + its evidence documents |
 | the state of the performance backlog | `docs/performance/STATUS.md` (generated) |
-| why an architectural choice was made | `docs/architecture/decisions/` |
+| why an architectural choice was made | `docs/architecture/decisions/` (0001), `.ai/repo/adrs/` (0002 on) |
 | what users are told | `docs/content/documentation/` |
 | what we have published about this work, and its evidence | `docs/papers/` |
 | which rules are machine-checked, and where they run | `docs/doctrine/INDEX.md` (generated) |

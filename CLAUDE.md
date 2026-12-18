@@ -21,6 +21,8 @@ scripts/dev.sh check                   # fast: fmt --check + cargo check
 scripts/dev.sh quality                 # the gate: fmt + clippy ratchet + tests
 scripts/dev.sh quality-full            # + generated-file drift + tooling tests
 scripts/dev.sh impact                  # changed components, risk class, docs affected
+scripts/dev.sh doctrine list           # named rules with checkers; check | explain | debt
+scripts/dev.sh equiv status            # output equivalence evidence for this change
 scripts/dev.sh clippy --list           # current lint debt (ratchet baseline)
 scripts/dev.sh generate                # rewrite generated documents
 scripts/dev.sh perf <cmd>              # forwards to scripts/perf/run.sh
@@ -32,12 +34,14 @@ zola build --timings                   # per-phase breakdown of a build (develop
 cargo build --release --features alloc-stats   # + per-phase allocation counts in that report
 ```
 
-The underlying cargo commands, which is what CI runs:
+The underlying cargo commands. CI's "Build & Test" runs the first three on six
+targets; "Engineering checks" (`engineering.yml`) adds the clippy ratchet,
+`generate --check`, the tooling tests and the commit-time doctrine tier:
 
 ```bash
-cargo build --all                      # what CI builds
-cargo test --all                       # what CI runs
-cargo fmt --check                      # CI fails on this; rustfmt.toml sets use_small_heuristics = "max"
+cargo build --all
+cargo test --all
+cargo fmt --check                      # rustfmt.toml sets use_small_heuristics = "max"
 
 cargo test -p site                     # one crate
 cargo test -p site --test site         # one integration test target (tests/site.rs)
@@ -50,6 +54,12 @@ cargo bench -p markdown                # criterion; site benches need `python co
 ```
 
 Optional features (forwarded from the root crate to `search`): `indexing-zh`, `indexing-ja`.
+`mimalloc` is on by default as the global allocator; `--no-default-features` drops it.
+
+Git hooks are opt-in: `scripts/dev.sh hooks install`. Pre-commit runs the fast tier, the drift
+check and the commit-time doctrine pillars; pre-push runs the clippy ratchet and output
+equivalence. The Claude Code guards (`.claude/README.md`) are always on: they deny edits to
+generated documents and ask before `--no-verify`, `insta accept` and `doctrine --update`.
 
 Note on this machine class: a global `~/.cargo/config.toml` that sets
 `rustflags` (`lto`, `panic`, `target-cpu`) leaks into every build here — clippy
@@ -62,13 +72,14 @@ regenerate it from this checkout.
 
 ## Contributing rules that affect PRs
 
-- Development targets the `next` branch. Only documentation fixes for the *current* release go to `master`.
+- This checkout is a fork (`origin`) of `getzola/zola` (`upstream`). Upstream develops on `next`;
+  the fork has no `next` branch and its work lands on `master`.
 - User-visible changes are listed in `CHANGELOG.md`, grouped per release with a `### Breaking` section.
 - Syntax highlighting languages/themes live in the separate [Giallo](https://github.com/getzola/giallo) crate, not here.
   This fork currently builds against `vendor/giallo`, a patched copy pulled in with
   `[patch.crates-io]`; see `vendor/README.md` for what the patch does and how to drop it.
-- `CONTRIBUTING.md` explicitly restricts LLM usage: generated code must be human-reviewed and tested,
-  and LLM-written documentation is not accepted.
+- `CONTRIBUTING.md` is upstream's file: its LLM restrictions bind a PR sent upstream, not work in
+  this fork. `AGENTS.md` ("Assistant-authored work") states the fork's policy.
 
 ## Architecture
 
@@ -149,9 +160,10 @@ filesystem event into a `ChangeKind` (Content/Templates/Themes/StaticFiles/Sass/
 and `serve.rs` matches on it to pick the cheapest rebuild. `--fast` restricts content changes to
 `Queue::single_page`/`single_section` instead of a full rebuild — and must refresh the `RenderCache`
 first, or it renders the copy serialized before the edit and silently serves stale HTML
-(`components/site/tests/fast_rebuild.rs`). It still re-renders only the changed page or section:
-listings, taxonomy terms and feeds that embed it stay stale until a full rebuild. A config change rebuilds the whole
-`Site`. Live reload is a WebSocket; build errors are injected into responses by
+(`components/site/tests/fast_rebuild.rs`). An edited page also re-renders every section that lists it,
+with its pagers and feed; membership is looked up, because a `transparent` section hands its pages up
+the chain. Taxonomy terms, the taxonomy list and the sitemap stay stale until a full rebuild. A
+config change rebuilds the whole `Site`. Live reload is a WebSocket; build errors are injected into responses by
 `error_injection_middleware`.
 
 ## Conventions
@@ -165,8 +177,10 @@ listings, taxonomy terms and feeds that embed it stay stale until a full rebuild
   the serve HTTP server).
 - **Anything templates iterate must have a stable order.** `tera` is built with `preserve_order`
   and `PageFrontMatter.taxonomies` is a `BTreeMap`, because a `HashMap` anywhere on that path makes
-  two runs of the same binary emit different HTML. There is a test for it:
-  `render::cache::tests::taxonomies_serialize_in_a_stable_order`.
+  two runs of the same binary emit different HTML. `Library` itself is hash-keyed, so whatever is
+  collected by iterating it is sorted by path (`populate_sections`, `find_translations`). Tests:
+  `render::cache::tests::taxonomies_serialize_in_a_stable_order` and the ordering tests at the end
+  of `components/content/src/library.rs`.
 - CLI flags are defined in `src/cli.rs`, which `build.rs` `include!`s to generate man pages and shell
   completions — keep it free of anything that can't be compiled standalone.
 
@@ -194,7 +208,8 @@ These exist because each one has cost a session here.
 - **Do not change observable behaviour silently.** Output bytes, URLs, error
   messages and their order, and template-visible structure are all observable.
 - **Do not hand-edit generated output.** `docs/architecture/COMPONENTS.md`,
-  `docs/performance/STATUS.md`, man pages and completions come from generators.
+  `docs/performance/STATUS.md`, `docs/doctrine/INDEX.md`, `docs/papers/INDEX.md`,
+  paper figures, man pages and completions come from generators.
 - **Do not mix unrelated refactors** into a change that must be reviewed for
   output equivalence.
 - **Do not leave temporary files behind.** Generated benchmark sites, profiler
@@ -202,6 +217,12 @@ These exist because each one has cost a session here.
 - **Check documentation impact.** `scripts/dev.sh impact` lists the documents
   that describe what you changed. Saying "no documentation change needed" is
   fine; ignoring it is not.
+- **Do not add a rule you cannot check.** `docs/doctrine/` holds the pillars
+  that have a working checker, and `doctrine self-test` fails when a registry
+  entry names one that does not exist. A rule with no checker belongs in
+  `AGENTS.md` as guidance — the failure mode being designed against is a
+  doctrine that grows faster than its enforcement, at which point nobody can
+  tell which rules are real.
 
 ## Publishing
 
@@ -236,9 +257,10 @@ which is the part worth reading before re-proposing an obvious idea.
 | Need | Path |
 | ---- | ---- |
 | what a crate owns | `docs/architecture/COMPONENTS.md` |
-| why an architectural choice was made | `docs/architecture/decisions/` |
+| which rules are machine-checked, and where | `docs/doctrine/INDEX.md` |
+| why an architectural choice was made | `docs/architecture/decisions/` (0001), `.ai/repo/adrs/` (0002 on) |
 | what is slow, with evidence | `docs/performance/HOTSPOTS.md` |
 | session, investigation, implementation, quality, performance, publication procedures | `.claude/workflows/` |
 | published technical narratives built from that evidence | `docs/papers/` |
+| Majordomus governance layer: policy, rules, task lifecycle | `.ai/README.md` |
 | the tooling itself | `scripts/dev.sh`, `scripts/dev/`, `scripts/perf/` |
-</content>
