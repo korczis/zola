@@ -18,7 +18,15 @@ static PEAK: AtomicU64 = AtomicU64::new(0);
 
 pub struct CountingAllocator;
 
+// SAFETY: every method forwards to `System` with the caller's own arguments,
+// unchanged, so this allocator hands out and takes back system-allocator
+// pointers under exactly the layouts the caller declared — it upholds the
+// `GlobalAlloc` contract precisely as far as `System` does. The counters are
+// relaxed atomics on the side: they observe the allocation, never take part in
+// it, and no memory-safety property depends on their values.
 unsafe impl GlobalAlloc for CountingAllocator {
+    // SAFETY: `layout` is the caller's, forwarded unchanged, so the contract on
+    // this call is `System`'s. The counter runs only after a non-null return.
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let ptr = unsafe { System.alloc(layout) };
         if !ptr.is_null() {
@@ -27,11 +35,17 @@ unsafe impl GlobalAlloc for CountingAllocator {
         ptr
     }
 
+    // SAFETY: the caller guarantees `ptr` came from this allocator under
+    // `layout`. Every pointer this allocator hands out came from `System`, so
+    // returning it to `System` under the same layout is the matching operation.
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         LIVE.fetch_sub(layout.size() as u64, Ordering::Relaxed);
         unsafe { System.dealloc(ptr, layout) }
     }
 
+    // SAFETY: as `dealloc` for `ptr`/`layout`, plus `new_size` is the caller's
+    // and is forwarded unchanged, so `System` sees the same contract it would
+    // have seen without this wrapper.
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         let out = unsafe { System.realloc(ptr, layout, new_size) };
         if !out.is_null() {
@@ -48,6 +62,7 @@ unsafe impl GlobalAlloc for CountingAllocator {
         out
     }
 
+    // SAFETY: as `alloc` — `layout` is the caller's and is forwarded unchanged.
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         let ptr = unsafe { System.alloc_zeroed(layout) };
         if !ptr.is_null() {
