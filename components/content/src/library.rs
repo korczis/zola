@@ -465,6 +465,22 @@ impl Library {
             }
         }
 
+        // The loop above walks `self.pages`, which is an `AHashMap`, so the order
+        // pages were pushed in is the map's iteration order — different on every
+        // run of the same binary. `sort_section_pages` then re-sorts most
+        // sections and hides that, but `SortBy::None` returns early and keeps
+        // whatever order it was given, so a `sort_by = "none"` section listed its
+        // pages differently in every build. `hidden_pages` was never sorted at
+        // all.
+        //
+        // Give both a deterministic base order — by path, which is the on-disk
+        // order and the least surprising meaning for "unsorted" — before any
+        // configured sort is applied on top.
+        for section in self.sections.values_mut() {
+            section.pages.sort();
+            section.hidden_pages.sort();
+        }
+
         // And once we have all the pages assigned to their section, we sort them
         self.sort_section_pages();
         self.sort_section_subsections();
@@ -481,6 +497,13 @@ impl Library {
         let mut translations = vec![];
 
         if let Some(paths) = self.translations.get(canonical_path) {
+            // `paths` is an `AHashSet`, so iterating it directly hands templates a
+            // different order on every run of the same binary — two builds of a
+            // multilingual site emitted different HTML. Sort by path: it is the
+            // set's own key, so the order is total and needs no tie-break.
+            let mut paths: Vec<_> = paths.iter().collect();
+            paths.sort();
+
             for path in paths {
                 let (lang, permalink, title, path) = {
                     if let Some(s) = self.sections.get(path) {
@@ -1128,5 +1151,132 @@ mod tests {
         let third = &library.sections[&PathBuf::from("content/b_third/_index.md")];
         assert_eq!(third.lower, Some(PathBuf::from("content/c_second/_index.md")));
         assert_eq!(third.higher, None);
+    }
+
+    // Two runs of the same binary must emit the same bytes. `Library` keys pages
+    // and translations by hash map and hash set, whose iteration order is chosen
+    // per process, so anything that reaches a template by iterating one of them
+    // has to be ordered on the way out.
+    //
+    // The companion for taxonomies is
+    // `render::cache::tests::taxonomies_serialize_in_a_stable_order`; these two
+    // cover the paths it does not.
+
+    #[test]
+    fn unsorted_section_pages_are_ordered_by_path() {
+        // `SortBy::None` returns early from `sort_section_pages`, so whatever
+        // order `populate_sections` produced is what templates iterate. That
+        // order came straight from `AHashMap` iteration: `test_site/index.html`
+        // listed its five root pages differently in every build.
+        let config = Config::default_for_test();
+        let mut library = Library::default();
+        library.insert_section(create_section(
+            "content/_index.md",
+            "en",
+            0,
+            false,
+            SortBy::None,
+            None,
+        ));
+
+        // Inserted in an order that is neither sorted nor reverse-sorted, so a
+        // pass cannot come from the insertion order happening to be right.
+        for p in [
+            "content/delta.md",
+            "content/alpha.md",
+            "content/echo.md",
+            "content/bravo.md",
+            "content/charlie.md",
+        ] {
+            library.insert_page(create_page(p, "en", PageSort::None, None));
+        }
+        library.populate_sections(&config, Path::new("content"));
+
+        let root = &library.sections[&PathBuf::from("content/_index.md")];
+        assert_eq!(
+            root.pages,
+            vec![
+                PathBuf::from("content/alpha.md"),
+                PathBuf::from("content/bravo.md"),
+                PathBuf::from("content/charlie.md"),
+                PathBuf::from("content/delta.md"),
+                PathBuf::from("content/echo.md"),
+            ],
+            "an unsorted section must still list its pages deterministically"
+        );
+    }
+
+    #[test]
+    fn hidden_pages_are_ordered_by_path() {
+        // `hidden_pages` was never sorted at all: `sort_section_pages` only ever
+        // touched `pages`. They are rendered, so their order is observable too.
+        let config = Config::default_for_test();
+        let mut library = Library::default();
+        library.insert_section(create_section(
+            "content/_index.md",
+            "en",
+            0,
+            false,
+            SortBy::Weight,
+            None,
+        ));
+        for p in ["content/zulu.md", "content/mike.md", "content/alpha.md"] {
+            library.insert_page(create_page(p, "en", PageSort::None, Some(true)));
+        }
+        library.populate_sections(&config, Path::new("content"));
+
+        let root = &library.sections[&PathBuf::from("content/_index.md")];
+        assert_eq!(
+            root.hidden_pages,
+            vec![
+                PathBuf::from("content/alpha.md"),
+                PathBuf::from("content/mike.md"),
+                PathBuf::from("content/zulu.md"),
+            ]
+        );
+    }
+
+    #[test]
+    fn translations_are_returned_in_a_stable_order() {
+        // `find_translations` iterated an `AHashSet` directly, so a multilingual
+        // site emitted its translation list in a different order every build.
+        let mut config = Config::default_for_test();
+        for code in ["fr", "it", "de"] {
+            config.languages.insert(code.to_owned(), LanguageOptions::default());
+        }
+
+        // Built here rather than through `create_section`/`create_page`, which
+        // hardcode a single extra language.
+        let others = ["fr", "it", "de"];
+        let mut library = Library::default();
+        for (path, lang) in [
+            ("content/_index.md", "en"),
+            ("content/_index.fr.md", "fr"),
+            ("content/_index.it.md", "it"),
+            ("content/_index.de.md", "de"),
+        ] {
+            let mut file = FileInfo::new_section(Path::new(path), &PathBuf::new());
+            file.find_language("en", &others).unwrap();
+            // `SortBy::None` is already the front-matter default.
+            library.insert_section(Section { lang: lang.to_owned(), file, ..Default::default() });
+        }
+        for (path, lang) in [
+            ("content/about.it.md", "it"),
+            ("content/about.md", "en"),
+            ("content/about.de.md", "de"),
+            ("content/about.fr.md", "fr"),
+        ] {
+            let mut file = FileInfo::new_page(Path::new(path), &PathBuf::new());
+            file.find_language("en", &others).unwrap();
+            library.insert_page(Page { lang: lang.to_owned(), file, ..Default::default() });
+        }
+        library.populate_sections(&config, Path::new("content"));
+
+        let found = library.find_translations(Path::new("content/about"));
+        assert_eq!(found.len(), 4);
+        let paths: Vec<_> = found.iter().map(|t| t.path).collect();
+        let mut expected = paths.clone();
+        expected.sort();
+        assert_eq!(paths, expected, "translations must be returned in a deterministic order");
     }
 }

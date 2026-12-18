@@ -11,6 +11,20 @@
   previously saw an arbitrary one; `page.taxonomies` is now sorted by name.
   Only the order changes — never which entries are present.
 
+  Two further paths reached templates from a hash container and are now ordered
+  by path as well:
+
+  - `section.pages` for a section with `sort_by = "none"`, and `hidden_pages`
+    for any section. Neither was ever sorted, so an unsorted section listed its
+    pages in a different order in every build.
+  - `page.translations` / `section.translations`, which came straight out of a
+    hash set, so a multilingual site emitted a different translation order in
+    every build.
+
+  A site using either — an unsorted section, or any translation — was not
+  byte-reproducible before this. If you relied on the old order you were relying
+  on chance; if you want a specific one, set `sort_by`.
+
 ### Performance
 
 Measured on a 12-core machine, interleaved release builds, with byte-identical
