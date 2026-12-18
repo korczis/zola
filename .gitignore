@@ -17,6 +17,8 @@ huge-kb
 current.bench
 now.bench
 *.zst
+# The vendored giallo reads this file at compile time, so a clone without it does not build
+!vendor/giallo/builtin.zst
 
 # snapcraft artifacts
 snap/.snapcraft

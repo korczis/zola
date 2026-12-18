@@ -176,15 +176,10 @@ def scope_fingerprint() -> tuple[str, list[str]]:
 def seed_untracked_build_inputs(work: Path) -> list[str]:
     """Copy gitignored files under `vendor/` into a fresh worktree.
 
-    `vendor/giallo/builtin.zst` is required by `include_bytes!` at compile time
-    and is excluded by the `*.zst` line in `.gitignore`, so a tree checked out
-    from git alone does not build. A detached worktree is exactly that, which is
-    why this exists.
-
-    It is a workaround, not a fix: the same gap means a fresh `git clone` of this
-    fork cannot be compiled either. That belongs in `vendor/README.md` and in the
-    `.gitignore`, not in a script — but until it is fixed, equivalence testing
-    would be impossible without it.
+    `vendor/giallo/builtin.zst` is required by `include_bytes!` at compile time.
+    Until 2026-12-18 the `*.zst` line in `.gitignore` excluded it, so a commit
+    older than that does not build from git alone. Comparing against such a
+    commit still needs the file copied in; newer ones carry it.
     """
     seeded: list[str] = []
     listed = subprocess.run(
