@@ -32,3 +32,6 @@ one, and the old one gets its status updated.
 | # | Decision | Status |
 | - | -------- | ------ |
 | [0001](0001-crate-layering.md) | The workspace is a layered DAG, and it is enforced | accepted |
+
+Records from 0002 on live in [`.ai/repo/adrs/`](../../../.ai/repo/adrs/README.md), in the same
+number sequence.
